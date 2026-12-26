@@ -26,6 +26,39 @@ export interface ContextMenuItem {
   onClick?: (player: VideoPlayer) => void;
 }
 
+/** Every text the controls show or announce; `{name}` placeholders are filled in. */
+export interface PlayerLabels {
+  player: string;
+  bigPlay: string;
+  play: string;
+  pause: string;
+  replay: string;
+  mute: string;
+  unmute: string;
+  volume: string;
+  seek: string;
+  /** Uses {current} and {duration}. */
+  seekPosition: string;
+  captions: string;
+  settings: string;
+  pip: string;
+  fullscreen: string;
+  exitFullscreen: string;
+  quality: string;
+  subtitles: string;
+  speed: string;
+  normalSpeed: string;
+  loop: string;
+  off: string;
+  auto: string;
+  /** Uses {quality}. */
+  autoQuality: string;
+  back10: string;
+  forward10: string;
+}
+
+export declare const DEFAULT_LABELS: Readonly<PlayerLabels>;
+
 export interface VideoPlayerOptions {
   src?: string | VideoSource | Array<string | VideoSource> | null;
   sources?: VideoSource[] | null;
@@ -49,6 +82,8 @@ export interface VideoPlayerOptions {
   contextMenu?: ContextMenuItem[];
   /** Element (or a function returning it) to make full screen instead of the player. */
   fullscreenTarget?: HTMLElement | (() => HTMLElement | null) | null;
+  /** Replace any of the controls' texts, e.g. to translate them. */
+  labels?: Partial<PlayerLabels>;
 }
 
 export interface QualityLevel {

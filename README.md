@@ -142,6 +142,29 @@ When you switch streams, call `dash.reset()` before `player.destroy()`.
 | `preload` | `'metadata'` | `'none'`, `'metadata'` or `'auto'` |
 | `contextMenu` | `[]` | Extra right-click items: `[{ label, onClick(player) }]` |
 | `fullscreenTarget` | `null` | Element (or `() => element`) that goes full screen instead of the player, e.g. a frame that also holds a playlist |
+| `labels` | `{}` | Texts of the controls, to translate them (see [Localization](#localization)) |
+
+## Localization
+
+Every text the controls show or announce to screen readers comes from `labels`. Pass the ones you want to replace; the rest stay English. `{name}` placeholders are filled in.
+
+```js
+new VideoPlayer('#player', {
+  src: '/video.mp4',
+  labels: {
+    player: '동영상 플레이어', bigPlay: '재생', play: '재생(k)', pause: '일시정지(k)', replay: '다시 보기',
+    mute: '음소거(m)', unmute: '음소거 해제(m)', volume: '볼륨',
+    seek: '탐색', seekPosition: '{duration} 중 {current}',
+    captions: '자막(c)', settings: '설정', pip: 'PIP 모드',
+    fullscreen: '전체 화면(f)', exitFullscreen: '전체 화면 종료(f)',
+    quality: '화질', subtitles: '자막', speed: '재생 속도', normalSpeed: '보통',
+    loop: '반복 재생', off: '사용 안함', auto: '자동', autoQuality: '자동 ({quality})',
+    back10: '« 10초', forward10: '10초 »',
+  },
+});
+```
+
+`DEFAULT_LABELS` (exported, and on `window.VsdkPlayer`) lists every key with its English text.
 
 ## API
 
@@ -182,7 +205,7 @@ The player's root element has the class `vsdk`; size it like any block element. 
 
 ## TypeScript
 
-Types ship with the package: `vsdk-player` exports `VideoPlayer`, `VideoPlayerOptions`, `Chapter`, `QualityLevel` and more; `vsdk-player/react` exports `VideoPlayer` with `VideoPlayerProps`.
+Types ship with the package: `vsdk-player` exports `VideoPlayer`, `VideoPlayerOptions`, `PlayerLabels`, `Chapter`, `QualityLevel` and more; `vsdk-player/react` exports `VideoPlayer` with `VideoPlayerProps`.
 
 ## Development
 

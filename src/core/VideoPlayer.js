@@ -40,9 +40,39 @@ const DEFAULTS = {
   preload: 'metadata',
   contextMenu: [], // extra right-click items: [{ label, onClick(player) }]
   fullscreenTarget: null, // element (or () => element) to make full screen; default: the player
+  labels: {}, // text of the controls, to translate them: see DEFAULT_LABELS
 };
 
-const rateLabel = (r) => (r === 1 ? 'Normal' : String(r));
+/** Every text the controls show or announce. {name} is filled in. */
+export const DEFAULT_LABELS = {
+  player: 'Video player',
+  bigPlay: 'Play',
+  play: 'Play (k)',
+  pause: 'Pause (k)',
+  replay: 'Replay',
+  mute: 'Mute (m)',
+  unmute: 'Unmute (m)',
+  volume: 'Volume',
+  seek: 'Seek',
+  seekPosition: '{current} of {duration}',
+  captions: 'Subtitles/closed captions (c)',
+  settings: 'Settings',
+  pip: 'Picture-in-picture',
+  fullscreen: 'Full screen (f)',
+  exitFullscreen: 'Exit full screen (f)',
+  quality: 'Quality',
+  subtitles: 'Subtitles/CC',
+  speed: 'Playback speed',
+  normalSpeed: 'Normal',
+  loop: 'Loop',
+  off: 'Off',
+  auto: 'Auto',
+  autoQuality: 'Auto ({quality})',
+  back10: '« 10 seconds',
+  forward10: '10 seconds »',
+};
+
+const escapeAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 export class VideoPlayer {
   /**
@@ -55,6 +85,7 @@ export class VideoPlayer {
     injectStyles();
 
     this.options = { ...DEFAULTS, ...options };
+    this._labels = { ...DEFAULT_LABELS, ...(options.labels || {}) };
     this.container = container;
     this._listeners = new Map();
     this._cleanups = [];
@@ -238,7 +269,7 @@ export class VideoPlayer {
     const find = (id) => q.levels.find((l) => l.id === id);
     if (q.current != null && !auto) return find(q.current)?.label ?? '';
     const playing = find(q.playing);
-    return playing ? `Auto (${playing.label})` : 'Auto';
+    return playing ? this._t('autoQuality', { quality: playing.label }) : this._t('auto');
   }
 
   /** Replace the media. Accepts a URL, a source object or an array of sources. */
@@ -277,6 +308,16 @@ export class VideoPlayer {
   toggleCaptions() {
     if (!this._tracks.length) return;
     this.setCaptions(this._activeTrack >= 0 ? -1 : this._lastTrack);
+  }
+
+  /** The label for key, with {name} placeholders filled from vars. */
+  _t(key, vars) {
+    const text = this._labels[key] ?? DEFAULT_LABELS[key] ?? key;
+    return vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : text;
+  }
+
+  _rateLabel(rate) {
+    return rate === 1 ? this._t('normalSpeed') : String(rate);
   }
 
   _fullscreenTarget() {
@@ -339,7 +380,8 @@ export class VideoPlayer {
     root.className = 'vsdk';
     root.tabIndex = 0;
     root.setAttribute('role', 'region');
-    root.setAttribute('aria-label', 'Video player');
+    root.setAttribute('aria-label', this._t('player'));
+    const a = (key) => escapeAttr(this._t(key));
     root.style.setProperty('--vsdk-accent', this.options.accentColor);
     const ar = this.options.aspectRatio;
     if (ar === 'auto' || ar === false) root.classList.add('vsdk--fill');
@@ -353,10 +395,10 @@ export class VideoPlayer {
       <div class="vsdk-spinner" aria-hidden="true"></div>
       <div class="vsdk-bezel" data-ref="bezel" aria-hidden="true"></div>
       <div class="vsdk-toast" data-ref="toast" aria-live="polite"></div>
-      <button type="button" class="vsdk-big-play" data-ref="bigPlay" aria-label="Play">${icon('play')}</button>
+      <button type="button" class="vsdk-big-play" data-ref="bigPlay" aria-label="${a('bigPlay')}">${icon('play')}</button>
       <div class="vsdk-gradient"></div>
       <div class="vsdk-controls" data-ref="controls">
-        <div class="vsdk-progress" data-ref="progress" role="slider" tabindex="0" aria-label="Seek"
+        <div class="vsdk-progress" data-ref="progress" role="slider" tabindex="0" aria-label="${a('seek')}"
           aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
           <div class="vsdk-progress-track">
             <div class="vsdk-progress-buffered" data-ref="buffered"></div>
@@ -372,11 +414,11 @@ export class VideoPlayer {
         </div>
         <div class="vsdk-bar">
           <div class="vsdk-left">
-            <button type="button" class="vsdk-btn" data-ref="play" aria-label="Play (k)">${icon('play')}</button>
+            <button type="button" class="vsdk-btn" data-ref="play" aria-label="${a('play')}">${icon('play')}</button>
             <div class="vsdk-volume">
-              <button type="button" class="vsdk-btn" data-ref="mute" aria-label="Mute (m)">${icon('volumeUp')}</button>
+              <button type="button" class="vsdk-btn" data-ref="mute" aria-label="${a('mute')}">${icon('volumeUp')}</button>
               <div class="vsdk-volume-slider" data-ref="volumeSlider" role="slider" tabindex="0"
-                aria-label="Volume" aria-valuemin="0" aria-valuemax="100">
+                aria-label="${a('volume')}" aria-valuemin="0" aria-valuemax="100">
                 <div class="vsdk-volume-track" data-ref="volumeTrack">
                   <div class="vsdk-volume-fill" data-ref="volumeFill"></div>
                   <div class="vsdk-volume-knob" data-ref="volumeKnob"></div>
@@ -388,10 +430,10 @@ export class VideoPlayer {
             </div>
           </div>
           <div class="vsdk-right">
-            <button type="button" class="vsdk-btn" data-ref="cc" aria-label="Subtitles/closed captions (c)" aria-pressed="false" hidden>${icon('cc')}</button>
-            <button type="button" class="vsdk-btn vsdk-btn--settings" data-ref="settings" aria-label="Settings" aria-haspopup="menu" aria-expanded="false">${icon('settings')}</button>
-            <button type="button" class="vsdk-btn" data-ref="pip" aria-label="Picture-in-picture" hidden>${icon('pip')}</button>
-            <button type="button" class="vsdk-btn vsdk-btn--fullscreen" data-ref="fullscreen" aria-label="Full screen (f)">${icon('fullscreen')}</button>
+            <button type="button" class="vsdk-btn" data-ref="cc" aria-label="${a('captions')}" aria-pressed="false" hidden>${icon('cc')}</button>
+            <button type="button" class="vsdk-btn vsdk-btn--settings" data-ref="settings" aria-label="${a('settings')}" aria-haspopup="menu" aria-expanded="false">${icon('settings')}</button>
+            <button type="button" class="vsdk-btn" data-ref="pip" aria-label="${a('pip')}" hidden>${icon('pip')}</button>
+            <button type="button" class="vsdk-btn vsdk-btn--fullscreen" data-ref="fullscreen" aria-label="${a('fullscreen')}">${icon('fullscreen')}</button>
           </div>
         </div>
       </div>
@@ -617,12 +659,12 @@ export class VideoPlayer {
       case 'j':
       case 'J':
         this.seekBy(-10);
-        this._toast('« 10 seconds');
+        this._toast(this._t('back10'));
         break;
       case 'l':
       case 'L':
         this.seekBy(10);
-        this._toast('10 seconds »');
+        this._toast(this._t('forward10'));
         break;
       case 'ArrowLeft':
         this.seekBy(-5);
@@ -748,7 +790,7 @@ export class VideoPlayer {
     const { video: v, el, root } = this;
     const state = v.ended ? 'replay' : v.paused ? 'play' : 'pause';
     el.play.innerHTML = icon(state);
-    el.play.setAttribute('aria-label', { replay: 'Replay', play: 'Play (k)', pause: 'Pause (k)' }[state]);
+    el.play.setAttribute('aria-label', this._t(state));
     root.classList.toggle('vsdk--paused', v.paused);
     if (!v.paused) root.classList.add('vsdk--started');
     this._showControls();
@@ -763,7 +805,7 @@ export class VideoPlayer {
     el.thumb.style.left = `${pct}%`;
     el.current.textContent = formatTime(t);
     el.progress.setAttribute('aria-valuenow', String(Math.floor(t)));
-    el.progress.setAttribute('aria-valuetext', `${formatTime(t)} of ${formatTime(d)}`);
+    el.progress.setAttribute('aria-valuetext', this._t('seekPosition', { current: formatTime(t), duration: formatTime(d) }));
     this._syncBuffered();
     this._syncChapter(t);
   }
@@ -806,14 +848,14 @@ export class VideoPlayer {
     el.volumeKnob.style.left = `${level * 100}%`;
     el.volumeSlider.setAttribute('aria-valuenow', String(Math.round(level * 100)));
     el.mute.innerHTML = icon(level === 0 ? 'volumeOff' : level < 0.5 ? 'volumeDown' : 'volumeUp');
-    el.mute.setAttribute('aria-label', level === 0 ? 'Unmute (m)' : 'Mute (m)');
+    el.mute.setAttribute('aria-label', this._t(level === 0 ? 'unmute' : 'mute'));
   }
 
   _syncFullscreen() {
     const fs = this.isFullscreen();
     this.root.classList.toggle('vsdk--fullscreen', fs);
     this.el.fullscreen.innerHTML = icon(fs ? 'fullscreenExit' : 'fullscreen');
-    this.el.fullscreen.setAttribute('aria-label', fs ? 'Exit full screen (f)' : 'Full screen (f)');
+    this.el.fullscreen.setAttribute('aria-label', this._t(fs ? 'exitFullscreen' : 'fullscreen'));
   }
 
   _showControls() {
@@ -905,28 +947,28 @@ export class VideoPlayer {
       const items = [];
       if (this._qualityLevels) {
         items.push(this._menuItem({
-          iconName: 'tune', label: 'Quality', value: this._qualityLevelLabel(false), chevron: true,
+          iconName: 'tune', label: this._t('quality'), value: this._qualityLevelLabel(false), chevron: true,
           onClick: () => this._renderSettings('quality'),
         }));
       } else if (this._sources.length > 1) {
         items.push(this._menuItem({
-          iconName: 'tune', label: 'Quality', value: this.quality?.label, chevron: true,
+          iconName: 'tune', label: this._t('quality'), value: this.quality?.label, chevron: true,
           onClick: () => this._renderSettings('quality'),
         }));
       }
       if (this._tracks.length) {
         const t = this._tracks[this._activeTrack];
         items.push(this._menuItem({
-          iconName: 'cc', label: 'Subtitles/CC', value: t ? t.label || t.srclang : 'Off', chevron: true,
+          iconName: 'cc', label: this._t('subtitles'), value: t ? t.label || t.srclang : this._t('off'), chevron: true,
           onClick: () => this._renderSettings('captions'),
         }));
       }
       items.push(this._menuItem({
-        iconName: 'speed', label: 'Playback speed', value: rateLabel(v.playbackRate), chevron: true,
+        iconName: 'speed', label: this._t('speed'), value: this._rateLabel(v.playbackRate), chevron: true,
         onClick: () => this._renderSettings('speed'),
       }));
       items.push(this._menuItem({
-        iconName: 'loop', label: 'Loop', role: 'menuitemcheckbox', checked: v.loop,
+        iconName: 'loop', label: this._t('loop'), role: 'menuitemcheckbox', checked: v.loop,
         trailing: h('span', { class: `vsdk-switch${v.loop ? ' vsdk-switch--on' : ''}` }),
         onClick: () => this.toggleLoop(),
       }));
@@ -940,7 +982,7 @@ export class VideoPlayer {
         onClick: () => { onPick(); this._renderSettings('main'); },
       });
 
-    const titles = { speed: 'Playback speed', quality: 'Quality', captions: 'Subtitles/CC' };
+    const titles = { speed: this._t('speed'), quality: this._t('quality'), captions: this._t('subtitles') };
     menu.append(
       this._menuItem({
         iconName: 'chevronLeft', label: titles[view],
@@ -951,7 +993,7 @@ export class VideoPlayer {
 
     if (view === 'speed') {
       this.options.playbackRates.forEach((r) =>
-        menu.append(radio(rateLabel(r), v.playbackRate === r, () => this.setPlaybackRate(r)))
+        menu.append(radio(this._rateLabel(r), v.playbackRate === r, () => this.setPlaybackRate(r)))
       );
     } else if (view === 'quality' && this._qualityLevels) {
       const q = this._qualityLevels;
@@ -964,7 +1006,7 @@ export class VideoPlayer {
         menu.append(radio(s.label, i === this._sourceIndex, () => this.setQuality(i)))
       );
     } else if (view === 'captions') {
-      menu.append(radio('Off', this._activeTrack < 0, () => this.setCaptions(-1)));
+      menu.append(radio(this._t('off'), this._activeTrack < 0, () => this.setCaptions(-1)));
       this._tracks.forEach((t, i) =>
         menu.append(radio(t.label || t.srclang, i === this._activeTrack, () => this.setCaptions(i)))
       );
@@ -978,7 +1020,7 @@ export class VideoPlayer {
     ctx.textContent = '';
     ctx.append(
       this._menuItem({
-        iconName: 'loop', label: 'Loop', role: 'menuitemcheckbox', checked: this.video.loop,
+        iconName: 'loop', label: this._t('loop'), role: 'menuitemcheckbox', checked: this.video.loop,
         trailing: this.video.loop ? h('span', { class: 'vsdk-menu-check', html: icon('check') }) : null,
         onClick: () => { this.toggleLoop(); this._closeMenus(); },
       })
