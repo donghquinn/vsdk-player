@@ -1,23 +1,26 @@
 # vsdk-player
 
-A YouTube-style HTML5 video player for **vanilla JS** and **React**. No dependencies; styles are injected automatically.
+A YouTube-style HTML5 video player for **vanilla JS** and **React**. No runtime dependencies; styles are injected automatically.
 
-- YouTube-like UI: red progress bar with buffered/hover preview and time tooltip, big play button, expanding volume slider, auto-hiding controls, settings menu (quality, subtitles, speed, loop), center play/pause animation, loading spinner
-- Keyboard shortcuts: `Space`/`K` play · `J`/`L` ±10s · `←`/`→` ±5s · `↑`/`↓` volume · `M` mute · `F` fullscreen · `C` captions · `<`/`>` speed · `0`–`9` jump to 0–90% · `Home`/`End`
+- **YouTube-like UI:** red progress bar with buffered range, hover preview and time tooltip, big play button, expanding volume slider, auto-hiding controls, settings menu (quality, subtitles, speed, loop), center play/pause animation, loading spinner
+- **Keyboard shortcuts:** `Space`/`K` play · `J`/`L` ±10s · `←`/`→` ±5s · `↑`/`↓` volume · `M` mute · `F` fullscreen · `C` captions · `<`/`>` speed · `0`–`9` jump to 0–90% · `Home`/`End`
 - Double-click for fullscreen, picture-in-picture, multiple quality sources, WebVTT captions
-- Chapters: a segmented progress bar, chapter name in the hover tooltip and time display, and a `chapterchange` event
-- **No download options**: no native controls, `controlslist="nodownload"`, the browser's right-click menu ("Save video as…", "Copy video address") is replaced by a custom one, and the video can't be dragged out
-- Loop playback: settings menu, right-click menu, `loop` option, or `player.setLoop(true)`
+- **Chapters:** segmented progress bar, chapter name in the hover tooltip and time display
+- **Streaming:** plays DASH/HLS through your streaming library (dash.js, hls.js), with its qualities in the Quality menu
+- **No download options:** no native controls, `controlslist="nodownload"`, the browser's right-click menu ("Save video as…", "Copy video address") is replaced by the player's own, and the video can't be dragged out
+- **Loop playback:** settings menu, right-click menu, `loop` option, or `player.setLoop(true)`
 
-> **Note:** This removes the browser's *built-in* download routes. It can't stop a determined user. The video URL still shows up in DevTools/network logs. For real protection, use signed or expiring URLs, HLS/DASH with DRM, or both.
+> **Note:** This removes the browser's *built-in* download routes. It can't stop a determined user: the video URL still shows up in DevTools and network logs. For real protection, use signed or expiring URLs, HLS/DASH with DRM, or both.
 
-## Develop
+## Install
 
 ```bash
-npm install
-npm run dev     # http://localhost:5173  React demo · /vanilla.html · /sample.html (watch page)
-npm run build   # library → dist/
+npm install vsdk-player
+# or
+pnpm add vsdk-player
 ```
+
+React is an optional peer dependency (17 or later); the vanilla player needs nothing else.
 
 ## React
 
@@ -26,7 +29,7 @@ import { useRef } from 'react';
 import { VideoPlayer } from 'vsdk-player/react';
 
 function App() {
-  const player = useRef(null); // the core player instance
+  const player = useRef(null); // the core player instance (see API)
 
   return (
     <>
@@ -39,6 +42,10 @@ function App() {
           { src: '/video-480.mp4', label: '480p' },
         ]}
         tracks={[{ src: '/en.vtt', srclang: 'en', label: 'English' }]}
+        chapters={[
+          { start: 0, title: 'Intro' },
+          { start: 42, title: 'Getting started' },
+        ]}
         loop
         onEnded={() => console.log('done')}
       />
@@ -48,7 +55,9 @@ function App() {
 }
 ```
 
-`src`, `sources`, `poster`, `title` and `loop` update live. Other options are read when the component mounts. To re-create the player with new ones, change its `key`.
+- Every [option](#options) is a prop. `className` and `style` go on the wrapping `<div>`.
+- `src`, `sources`, `poster`, `title`, `loop` and `chapters` update live. Other props are read when the component mounts; to re-create the player with new ones, change its `key`.
+- Events are `on` + the event name in camelCase: `onPlay`, `onTimeUpdate`, `onLoopChange`, `onChapterChange`, … (see [Events](#events)).
 
 ## Vanilla JS
 
@@ -62,31 +71,40 @@ const player = new VideoPlayer('#player', {
 });
 
 player.on('timeupdate', () => console.log(player.currentTime));
-player.destroy(); // when done
+player.destroy(); // when done: removes the player and its listeners
 ```
+
+The first argument is an element or a CSS selector; the player is appended inside it.
 
 ## Plain `<script>` tag (no bundler)
 
+The package ships a single-file build that sets `window.VsdkPlayer`:
+
 ```html
+<div id="player"></div>
 <script src="https://unpkg.com/vsdk-player/dist/vsdk-player.min.js"></script>
 <script>
   const player = new VsdkPlayer.VideoPlayer('#player', { src: '/video.mp4' });
 </script>
 ```
 
+You can also copy `dist/vsdk-player.min.js` from the package and serve it yourself. It is also exported as `vsdk-player/standalone`.
+
 ## DASH / HLS
 
 Give the player no `src` and let your streaming library play into `player.video`. If you pass the library's qualities to `setQualityLevels`, the gear menu shows them, with an "Auto (720p)" entry:
 
 ```js
-const player = new VideoPlayer('#player');          // no src: the player never loads one
+const player = new VideoPlayer('#player'); // no src: the player never loads one
 const dash = dashjs.MediaPlayer().create();
 dash.initialize(player.video, '/manifest.mpd', false);
+
 dash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => {
   const levels = dash.getBitrateInfoListFor('video')
-    .map((b) => ({ id: b.qualityIndex, label: `${b.height}p` })).reverse();
+    .map((b) => ({ id: b.qualityIndex, label: `${b.height}p` }))
+    .reverse(); // best first
   player.setQualityLevels(levels, {
-    onSelect(id) {                                    // null = Auto
+    onSelect(id) { // null = Auto
       dash.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: id === null } } } });
       if (id !== null) dash.setQualityFor('video', id, true);
     },
@@ -97,57 +115,92 @@ dash.on(dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED, (e) => {
 });
 ```
 
+When you switch streams, call `dash.reset()` before `player.destroy()`.
+
 ## Options
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `src` | `null` | URL, `{ src, label }`, or an array of either |
 | `sources` | `null` | `[{ src, label, default? }]`. More than one shows the Quality menu |
-| `poster`, `title` | `''` | Poster image and the title shown in the top bar |
+| `poster` | `''` | Poster image |
+| `title` | `''` | Title shown in the top bar while the controls are visible |
 | `autoplay` | `false` | Falls back to muted autoplay if the browser blocks sound |
-| `muted`, `volume`, `startTime` | `false`, `1`, `0` | |
+| `muted` | `false` | |
+| `volume` | `1` | `0`–`1` |
+| `startTime` | `0` | Seconds to start from |
 | `loop` | `false` | Play repeatedly |
-| `playbackRates` | `[0.25 … 2]` | Speeds in the menu |
-| `tracks` | `[]` | `[{ src, srclang, label, default? }]` WebVTT captions |
-| `chapters` | `[]` | `[{ start, title }]` adds chapter markers to the progress bar |
-| `keyboard` | `true` | `true` = when focused, `'global'` = anywhere on the page, `false` = off |
-| `pip` | `true` | Picture-in-picture button |
-| `accentColor` | `'#f00'` | Progress bar / highlight color |
-| `aspectRatio` | `'16 / 9'` | `'auto'` fills the container's height |
-| `autoHideDelay` | `2500` | Time in ms before the controls hide during playback |
-| `crossOrigin` | `null` | Set it when captions come from another origin |
+| `playbackRates` | `[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]` | Speeds in the menu |
+| `tracks` | `[]` | `[{ src, srclang, label, kind?, default? }]` WebVTT captions |
+| `chapters` | `[]` | `[{ start, title }]`, `start` in seconds |
+| `keyboard` | `true` | `true` = when the player has focus, `'global'` = anywhere on the page (not in inputs), `false` = off |
+| `pip` | `true` | Picture-in-picture button, where the browser supports it |
+| `accentColor` | `'#f00'` | Progress bar, big play button and highlights |
+| `aspectRatio` | `'16 / 9'` | Any CSS aspect ratio, or `'auto'` to fill the container's height |
+| `autoHideDelay` | `2500` | Ms of inactivity before the controls hide during playback |
+| `crossOrigin` | `null` | `'anonymous'` or `'use-credentials'`; needed when captions come from another origin |
+| `preload` | `'metadata'` | `'none'`, `'metadata'` or `'auto'` |
 | `contextMenu` | `[]` | Extra right-click items: `[{ label, onClick(player) }]` |
 | `fullscreenTarget` | `null` | Element (or `() => element`) that goes full screen instead of the player, e.g. a frame that also holds a playlist |
 
 ## API
 
-`play()` `pause()` `togglePlay()` `seek(s)` `seekBy(s)` `setVolume(0–1)` `setMuted(b)` `toggleMute()` `setPlaybackRate(r)` `setLoop(b)` `toggleLoop()` `setQuality(i)` `setSource(src)` `setPoster(url)` `setTitle(t)` `setCaptions(i | -1)` `setChapters(list)` `setQualityLevels(levels, { current, onSelect })` `setPlayingQuality(id)` `toggleCaptions()` `toggleFullscreen()` `togglePictureInPicture()` `on(evt, fn) → off` `off(evt, fn)` `destroy()`
+**Playback:** `play()` `pause()` `togglePlay()` `seek(seconds)` `seekBy(seconds)` `setPlaybackRate(rate)` `setLoop(bool)` `toggleLoop()`
 
-Read-only getters: `currentTime` `duration` `paused` `ended` `volume` `muted` `loop` `playbackRate` `quality` `chapters` `currentChapter` `element` `video`
+**Volume:** `setVolume(0–1)` `setMuted(bool)` `toggleMute()`
 
-**Events:** all native media events (`play`, `pause`, `ended`, `timeupdate`, `volumechange`, …) plus `ready`, `playerror`, `fullscreenchange`, `loopchange`, `qualitychange`, `captionschange`, `chapterchange`. React props are the same events in camelCase with an `on` prefix (`onLoopChange`, `onTimeUpdate`, …).
+**Media:** `setSource(src, { autoplay, startTime })` `setPoster(url)` `setTitle(text)` `setQuality(index)` `setCaptions(index | -1)` `toggleCaptions()` `setChapters(list)`
 
-## Structure
+**Streaming:** `setQualityLevels(levels | null, { current, onSelect })` `setPlayingQuality(id)` (see [DASH / HLS](#dash--hls))
 
-```
-src/core/VideoPlayer.js   framework-free player (UI, events, keyboard, menus)
-src/core/styles.css       YouTube-style theme (inlined into the bundle)
-src/react/VideoPlayer.jsx React wrapper (forwardRef → core instance)
-types/                    TypeScript definitions
-demo/, index.html, vanilla.html   demo pages
-demo/sample/, sample.html         sample watch page (uses public/media/)
-```
+**Screen:** `toggleFullscreen()` `isFullscreen()` `togglePictureInPicture()`
 
-## Sample watch page
+**Events:** `on(event, fn)` returns an unsubscribe function · `off(event, fn)`
 
-`/sample.html` is a full watch page for the `record.mov` screen recording, built with the React component. It has clickable chapters, a quality switch, English/Korean captions, loop, theater mode (`T`), share-at-time links (`?t=12`), resume-on-reload and chapter search.
+**Lifecycle:** `destroy()`
 
-The web files in `public/media/` were made from `record.mov` with ffmpeg:
+**Read-only:** `currentTime` `duration` `paused` `ended` `volume` `muted` `loop` `playbackRate` `quality` `chapters` `currentChapter` `element` (the player's root) `video` (its `<video>`)
+
+## Events
+
+Handlers get `(data, player)`.
+
+| Event | `data` |
+| --- | --- |
+| `play`, `pause`, `playing`, `ended`, `timeupdate`, `durationchange`, `loadedmetadata`, `volumechange`, `ratechange`, `seeking`, `seeked`, `waiting`, `canplay`, `progress`, `error` | The native DOM `Event` |
+| `ready` | `{ player }`, once, right after construction |
+| `playerror` | The error from `video.play()` (other than an aborted play) |
+| `fullscreenchange` | `{ fullscreen }` |
+| `loopchange` | `{ loop }` |
+| `qualitychange` | `{ index, source }` for `sources`; `{ id, level }` for streaming levels |
+| `captionschange` | `{ index, track }` (`index` is `-1` when off) |
+| `chapterchange` | `{ index, chapter }` |
+
+## Styling
+
+The player's root element has the class `vsdk`; size it like any block element. Set `--vsdk-accent` on it, or use the `accentColor` option, to change the highlight color. The stylesheet is added to `<head>` once, as a `<style id="vsdk-styles">` element. Under a Content Security Policy, allow it with `style-src 'unsafe-inline'`.
+
+## TypeScript
+
+Types ship with the package: `vsdk-player` exports `VideoPlayer`, `VideoPlayerOptions`, `Chapter`, `QualityLevel` and more; `vsdk-player/react` exports `VideoPlayer` with `VideoPlayerProps`.
+
+## Development
 
 ```bash
-for h in 1080 720 480; do
-  ffmpeg -i record.mov -vf "fps=60,scale=-2:$h" -c:v libx264 -crf 22 -pix_fmt yuv420p \
-    -movflags +faststart -an public/media/record-${h}p.mp4
-done
-ffmpeg -ss 0.5 -i record.mov -frames:v 1 -vf scale=1280:-2 public/media/record-poster.jpg
+npm install
+npm run dev     # local demo at http://localhost:5173 (React) and /vanilla.html
+npm run build   # library → dist/ (ES, CommonJS and the standalone script)
 ```
+
+```
+src/core/VideoPlayer.js    framework-free player (UI, events, keyboard, menus)
+src/core/styles.css        YouTube-style theme, inlined into the bundle
+src/react/VideoPlayer.jsx  React wrapper (forwardRef → core instance)
+src/standalone.js          entry of the <script> build (window.VsdkPlayer)
+types/                     TypeScript definitions
+demo/, index.html, vanilla.html   local demo pages (not published)
+```
+
+## License
+
+MIT
