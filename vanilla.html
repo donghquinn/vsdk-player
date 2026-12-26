@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>video-sdk · Vanilla JS demo</title>
+    <link rel="stylesheet" href="/demo/demo.css" />
+  </head>
+  <body>
+    <main class="page">
+      <h1>video-sdk <span>vanilla JS</span></h1>
+      <div id="player"></div>
+      <p class="hint"><a href="/">React demo →</a></p>
+    </main>
+    <script type="module">
+      import { VideoPlayer } from '/src/index.js';
+
+      const player = new VideoPlayer('#player', {
+        src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+        poster: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ElephantsDream.jpg',
+        title: 'Elephants Dream',
+        accentColor: '#3ea6ff',
+      });
+      player.on('loopchange', ({ loop }) => console.log('loop:', loop));
+      window.player = player; // try player.seek(60) in the console
+    </script>
+  </body>
+</html>

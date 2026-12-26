@@ -1,0 +1,11 @@
+node_modules
+dist
+.DS_Store
+*.vtt
+*.srt
+*.mp4
+*.mov
+*.avi
+*.jpg
+*.jpeg
+*.png
