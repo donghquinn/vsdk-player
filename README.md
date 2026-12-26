@@ -65,6 +65,38 @@ player.on('timeupdate', () => console.log(player.currentTime));
 player.destroy(); // when done
 ```
 
+## Plain `<script>` tag (no bundler)
+
+```html
+<script src="https://unpkg.com/vsdk-player/dist/vsdk-player.min.js"></script>
+<script>
+  const player = new VsdkPlayer.VideoPlayer('#player', { src: '/video.mp4' });
+</script>
+```
+
+## DASH / HLS
+
+Give the player no `src` and let your streaming library play into `player.video`. If you pass the library's qualities to `setQualityLevels`, the gear menu shows them, with an "Auto (720p)" entry:
+
+```js
+const player = new VideoPlayer('#player');          // no src: the player never loads one
+const dash = dashjs.MediaPlayer().create();
+dash.initialize(player.video, '/manifest.mpd', false);
+dash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => {
+  const levels = dash.getBitrateInfoListFor('video')
+    .map((b) => ({ id: b.qualityIndex, label: `${b.height}p` })).reverse();
+  player.setQualityLevels(levels, {
+    onSelect(id) {                                    // null = Auto
+      dash.updateSettings({ streaming: { abr: { autoSwitchBitrate: { video: id === null } } } });
+      if (id !== null) dash.setQualityFor('video', id, true);
+    },
+  });
+});
+dash.on(dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED, (e) => {
+  if (e.mediaType === 'video') player.setPlayingQuality(e.newQuality);
+});
+```
+
 ## Options
 
 | Option | Default | Description |
@@ -85,10 +117,11 @@ player.destroy(); // when done
 | `autoHideDelay` | `2500` | Time in ms before the controls hide during playback |
 | `crossOrigin` | `null` | Set it when captions come from another origin |
 | `contextMenu` | `[]` | Extra right-click items: `[{ label, onClick(player) }]` |
+| `fullscreenTarget` | `null` | Element (or `() => element`) that goes full screen instead of the player, e.g. a frame that also holds a playlist |
 
 ## API
 
-`play()` `pause()` `togglePlay()` `seek(s)` `seekBy(s)` `setVolume(0–1)` `setMuted(b)` `toggleMute()` `setPlaybackRate(r)` `setLoop(b)` `toggleLoop()` `setQuality(i)` `setSource(src)` `setPoster(url)` `setTitle(t)` `setCaptions(i | -1)` `setChapters(list)` `toggleCaptions()` `toggleFullscreen()` `togglePictureInPicture()` `on(evt, fn) → off` `off(evt, fn)` `destroy()`
+`play()` `pause()` `togglePlay()` `seek(s)` `seekBy(s)` `setVolume(0–1)` `setMuted(b)` `toggleMute()` `setPlaybackRate(r)` `setLoop(b)` `toggleLoop()` `setQuality(i)` `setSource(src)` `setPoster(url)` `setTitle(t)` `setCaptions(i | -1)` `setChapters(list)` `setQualityLevels(levels, { current, onSelect })` `setPlayingQuality(id)` `toggleCaptions()` `toggleFullscreen()` `togglePictureInPicture()` `on(evt, fn) → off` `off(evt, fn)` `destroy()`
 
 Read-only getters: `currentTime` `duration` `paused` `ended` `volume` `muted` `loop` `playbackRate` `quality` `chapters` `currentChapter` `element` `video`
 
