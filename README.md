@@ -213,6 +213,8 @@ Types ship with the package: `vsdk-player` exports `VideoPlayer`, `VideoPlayerOp
 npm install
 npm run dev     # local demo at http://localhost:5173 (React) and /vanilla.html
 npm run build   # library → dist/ (ES, CommonJS and the standalone script)
+npm test        # unit tests (Vitest + jsdom): core player and React wrapper
+npm run smoke   # after a build: the package loads as ESM, CommonJS and <script>
 ```
 
 ```
@@ -221,8 +223,32 @@ src/core/styles.css        YouTube-style theme, inlined into the bundle
 src/react/VideoPlayer.jsx  React wrapper (forwardRef → core instance)
 src/standalone.js          entry of the <script> build (window.VsdkPlayer)
 types/                     TypeScript definitions
+test/                      unit tests
 demo/, index.html, vanilla.html   local demo pages (not published)
 ```
+
+### CI and releases
+
+- **CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request:
+  tests on Node 22, 24 and 26, a build, the smoke test, the package contents, and
+  `npm audit` plus registry signature checks.
+- **Security:** CodeQL scans the code on pushes, pull requests and weekly; dependency
+  review blocks pull requests that add a vulnerable package; Dependabot proposes
+  updates for npm packages and GitHub Actions every week.
+- **Release** (`.github/workflows/release.yml`): pushing a tag `v*` runs CI, checks that
+  the tag matches `version` in `package.json`, publishes to npm with provenance, and
+  creates a GitHub release with generated notes. A tag with a hyphen (`v1.0.0-beta.1`)
+  publishes under the `next` dist-tag and marks the release as a prerelease.
+
+```bash
+npm version patch        # or minor / major: bumps package.json, commits, tags vX.Y.Z
+git push --follow-tags   # the tag starts the release
+```
+
+Publishing uses npm trusted publishing (OIDC): no npm token is stored in GitHub. It
+needs a one-time setup on npmjs.com → the package → **Settings** → **Trusted
+Publisher** → GitHub Actions, with repository `donghquinn/vsdk-player`, workflow
+`release.yml` and environment `npm`.
 
 ## License
 

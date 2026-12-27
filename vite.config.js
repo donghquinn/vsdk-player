@@ -6,6 +6,11 @@ const r = (p) => fileURLToPath(new URL(p, import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./test/setup.js'],
+    include: ['test/**/*.test.{js,jsx}'],
+  },
   build: {
     // public/ holds demo media only – never ship it in the package.
     copyPublicDir: false,
